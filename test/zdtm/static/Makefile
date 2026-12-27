@@ -274,6 +274,7 @@ TST_NOFILE	:=				\
 		sock_peercred			\
 		s390x_mmap_high			\
 		uffd-events			\
+		lazy_unmap_large		\
 		thread_different_uid_gid	\
 		pipe03				\
 		netns_lock_iptables			\

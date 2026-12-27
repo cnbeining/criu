@@ -68,6 +68,16 @@ static int dump_one_timerfd(int lfd, u32 id, const struct fd_parms *p)
 {
 	TimerfdEntry tfe = TIMERFD_ENTRY__INIT;
 	FileEntry fe = FILE_ENTRY__INIT;
+	struct itimerspec cur;
+
+	/*
+	 * fdinfo shows ticks without the periods that elapsed since an
+	 * expired periodic timer last fired, timerfd_gettime() adds them.
+	 */
+	if (timerfd_gettime(lfd, &cur)) {
+		pr_perror("Can't get timerfd %#x time", id);
+		return -1;
+	}
 
 	if (parse_fdinfo(lfd, FD_TYPES__TIMERFD, &tfe))
 		return -1;

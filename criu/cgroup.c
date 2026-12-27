@@ -2245,7 +2245,11 @@ static int cgroupd(int sk)
 
 		unsc_msg_init(&um, &call, &cg_set, NULL, 0, 0, NULL);
 		ret = recvmsg(sk, &um.h, 0);
-		if (ret <= 0) {
+		if (!ret) {
+			pr_debug("cgroupd: request socket closed\n");
+			return 0;
+		}
+		if (ret < 0) {
 			pr_perror("cgroupd: recv req error");
 			return -1;
 		}

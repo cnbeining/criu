@@ -58,8 +58,13 @@ int prepare_timens(int id)
 	struct timespec ts;
 	struct timespec prev_moff = {}, prev_boff = {};
 
-	if (opts.unprivileged)
+	if (opts.unprivileged) {
+		if (id)
+			pr_warn("Clock values are not restored in unprivileged mode\n");
+		else
+			pr_info("Clock values are not restored in unprivileged mode\n");
 		return 0;
+	}
 
 	img = open_image(CR_FD_TIMENS, O_RSTR, id);
 	if (!img)

@@ -30,6 +30,18 @@
 #include "protobuf.h"
 #include "images/eventpoll.pb-c.h"
 
+/* Busy poll parameters, since Linux 6.9 and glibc 2.40 */
+#ifndef EPIOCSPARAMS
+struct epoll_params {
+	uint32_t busy_poll_usecs;
+	uint16_t busy_poll_budget;
+	uint8_t prefer_busy_poll;
+	uint8_t __pad;
+};
+#define EPIOCSPARAMS _IOW(0x8A, 0x01, struct epoll_params)
+#define EPIOCGPARAMS _IOR(0x8A, 0x02, struct epoll_params)
+#endif
+
 #undef LOG_PREFIX
 #define LOG_PREFIX "epoll: "
 
@@ -250,6 +262,43 @@ static int find_tfd_bsearch(pid_t pid, int efd, int fds[], size_t nr_fds, int tf
 	return -1;
 }
 
+static int dump_busy_poll(int fd, EventpollFileEntry *e)
+{
+	struct epoll_params p = {};
+
+	if (ioctl(fd, EPIOCGPARAMS, &p)) {
+		if (errno == ENOTTY || errno == EOPNOTSUPP)
+			return 0;
+		pr_perror("Can't get epoll busy poll parameters");
+		return -1;
+	}
+	if (!p.busy_poll_usecs && !p.busy_poll_budget && !p.prefer_busy_poll)
+		return 0;
+
+	e->has_busy_poll_usecs = e->has_busy_poll_budget = e->has_prefer_busy_poll = true;
+	e->busy_poll_usecs = p.busy_poll_usecs;
+	e->busy_poll_budget = p.busy_poll_budget;
+	e->prefer_busy_poll = p.prefer_busy_poll;
+	return 0;
+}
+
+static int restore_busy_poll(int fd, EventpollFileEntry *e)
+{
+	struct epoll_params p = {
+		.busy_poll_usecs = e->busy_poll_usecs,
+		.busy_poll_budget = e->busy_poll_budget,
+		.prefer_busy_poll = e->prefer_busy_poll,
+	};
+
+	if (!e->has_busy_poll_usecs && !e->has_busy_poll_budget && !e->has_prefer_busy_poll)
+		return 0;
+	if (ioctl(fd, EPIOCSPARAMS, &p)) {
+		pr_perror("Can't restore epoll busy poll parameters");
+		return -1;
+	}
+	return 0;
+}
+
 static int dump_one_eventpoll(int lfd, u32 id, const struct fd_parms *p)
 {
 	toff_t *toff = NULL;
@@ -272,7 +321,7 @@ static int dump_one_eventpoll(int lfd, u32 id, const struct fd_parms *p)
 	e->flags = p->flags;
 	e->fown = (FownEntry *)&p->fown;
 
-	if (parse_fdinfo(lfd, FD_TYPES__EVENTPOLL, e))
+	if (parse_fdinfo(lfd, FD_TYPES__EVENTPOLL, e) || dump_busy_poll(lfd, e))
 		goto out;
 
 	fe->type = FD_TYPES__EVENTPOLL;
@@ -371,6 +420,9 @@ static int eventpoll_open(struct file_desc *d, int *new_fd)
 		pr_perror("Can't create epoll %#08x", info->efe->id);
 		return -1;
 	}
+
+	if (restore_busy_poll(tmp, info->efe))
+		goto err_close;
 
 	if (rst_file_params(tmp, info->efe->fown, info->efe->flags)) {
 		pr_perror("Can't restore file params on epoll %#08x", info->efe->id);

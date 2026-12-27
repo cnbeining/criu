@@ -181,6 +181,7 @@ TST_NOFILE	:=				\
 		eventfs00			\
 		epoll				\
 		epoll01				\
+		epoll_busy_poll			\
 		signalfd00			\
 		inotify_irmap			\
 		fanotify00			\

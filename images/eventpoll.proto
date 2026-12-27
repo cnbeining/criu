@@ -21,4 +21,7 @@ message eventpoll_file_entry {
 	required uint32		flags	= 2;
 	required fown_entry	fown	= 3;
 	repeated eventpoll_tfd_entry tfd = 4;
+	optional uint32		busy_poll_usecs		= 5;
+	optional uint32		busy_poll_budget	= 6;
+	optional bool		prefer_busy_poll	= 7;
 }

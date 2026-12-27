@@ -814,8 +814,8 @@ static int restore_one_inotify(int inotify_fd, struct fsnotify_mark_info *info)
 		goto err;
 	}
 
-	mask = iwe->mask & IN_ALL_EVENTS;
-	if (iwe->mask & ~IN_ALL_EVENTS) {
+	mask = iwe->mask & (IN_ALL_EVENTS | IN_ONESHOT | IN_EXCL_UNLINK);
+	if (mask != iwe->mask) {
 		pr_info("\t\tfilter event mask %#x -> %#x\n", iwe->mask, mask);
 	}
 
